@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Surface v0.28.7: the review card scrolls with its actions pinned; the card modal closes with Esc, its X or a backdrop click (without answering); the Requests window no longer polls chat or align, which Gatecrasher does not serve.
 - Fix: `identity recover` and `identity setup-link` (Substrate offline sign-in links) now start the identity module; they were unreachable.
 - Add the owner's interface (`gatecrasher.ui`), Gatecrasher's first GUI: Surface's core
   (v0.28.5) with its approvals module, embedded on the same listener behind an owner gate
