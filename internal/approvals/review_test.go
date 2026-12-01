@@ -113,12 +113,12 @@ func TestReviewPerItemDecision(t *testing.T) {
 			{ID: "tool:mcp/a/read", Outcome: approvalapi.OutcomeApproved},
 			{ID: "tool:mcp/a/write", Outcome: approvalapi.OutcomeDenied}, {ID: "tool:mcp/a/drop", Outcome: approvalapi.OutcomeDenied}}},
 	} {
-		if _, err := svc.Decide(ctx, owner, sub.ApprovalID, in); err == nil {
+		if _, err = svc.Decide(ctx, owner, sub.ApprovalID, in); err == nil {
 			t.Fatalf("%s: accepted", name)
 		}
 	}
 	// The submitter never decides its own request.
-	if _, err := svc.Decide(ctx, warden, sub.ApprovalID, approvalapi.DecideRequest{Outcome: approvalapi.OutcomeDenied}); err == nil {
+	if _, err = svc.Decide(ctx, warden, sub.ApprovalID, approvalapi.DecideRequest{Outcome: approvalapi.OutcomeDenied}); err == nil {
 		t.Fatal("the submitter decided its own request")
 	} else if _, cd := code(t, err); cd != approvalapi.ErrCodeNotDecider {
 		t.Fatalf("code %s", cd)
