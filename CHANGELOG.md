@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fix: `identity recover` and `identity setup-link` (Substrate offline sign-in links) now start the identity module; they were unreachable.
 - Add the owner's interface (`gatecrasher.ui`), Gatecrasher's first GUI: Surface's core
   (v0.28.5) with its approvals module, embedded on the same listener behind an owner gate
   (the owner key or `ui.owner_user`'s session, through Gatecrasher's identity). Review

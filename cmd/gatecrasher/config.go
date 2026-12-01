@@ -45,8 +45,8 @@ type runPlan struct {
 // printModules are what help, version, config and health need: none of them opens or creates a file.
 var printModules = []string{"config", "logging", "health", "cli"}
 
-// plan decides, from the command line, which modules to start. Only `serve`, `identity setup` and
-// `identity key create` start the full set and may create the data directory, the database and the
+// plan decides, from the command line, which modules to start. Only `serve`, `identity setup`,
+// `identity setup-link`, `identity recover` and `identity key create` start the full set and may create the data directory, the database and the
 // signing key. A bare command, help at any level, version, config, health, a bad flag and an unknown
 // word start nothing that writes. Every argument that does not start with "-" counts as a command
 // word. `serve` and the identity commands may create files, but a bad flag to `serve` creates none.
@@ -70,7 +70,7 @@ func plan(args []string) runPlan {
 		if err := cmd.ParseFlags(args[1:]); err == nil && len(cmd.Flags().Args()) == 0 {
 			return runPlan{modules: substrateModules, prepare: true}
 		}
-	case len(words) > 1 && words[0] == "identity" && (words[1] == "setup" || (words[1] == "key" && len(words) > 2 && words[2] == "create")):
+	case len(words) > 1 && words[0] == "identity" && (words[1] == "setup" || words[1] == "setup-link" || words[1] == "recover" || (words[1] == "key" && len(words) > 2 && words[2] == "create")):
 		return runPlan{modules: substrateModules, prepare: true}
 	}
 	return runPlan{modules: pick(printModules)}

@@ -24,3 +24,19 @@ terminal; supply it from your secret store, never from a shell variable, the com
 The data directory is `$GATECRASHER_DATA_DIR`, else `$XDG_DATA_HOME/gatecrasher`, else
 `~/.local/share/gatecrasher`: the database and identity signing key (never lose or commit it).
 Secret backend state uses `$XDG_STATE_HOME/gatecrasher` or `~/.local/state/gatecrasher`. Details: Substrate `docs/identity.md`.
+
+## Recovering a locked-out owner, or a first sign-in link
+
+Offline on the host, with the same `SUBSTRATE_CONFIG`:
+
+```sh
+# a single-use link that signs <name> in and lets them set a new password (default 1h, at most 24h)
+gatecrasher identity recover --user <name> --url https://gatecrasher.example.test --ttl 2h
+# a first-run setup link (refused once an owner exists)
+gatecrasher identity setup-link --url https://gatecrasher.example.test
+```
+
+The link is `<url>/recover#r=<token>` (or `/setup#…`): the owner's interface (`gatecrasher.ui`)
+serves that page. Treat the link as a password: hand it over directly, never in a log or ticket.
+Details: Substrate `docs/identity.md`, "Recovering a locked-out account".
+
