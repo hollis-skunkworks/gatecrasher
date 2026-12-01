@@ -286,6 +286,42 @@ paths:
               schema: { $ref: '#/components/schemas/JWKS' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
+  /api/gate/v1/policy/evaluations:
+    get:
+      tags: [policy]
+      operationId: policyEvaluations
+      summary: The policy engine's evaluations, newest first, with their comparison (owner only)
+      parameters:
+        - { name: rule, in: query, schema: { type: string } }
+        - { name: agreement, in: query, schema: { type: string, enum: [agree, disagree, escalated, undecided] } }
+        - { name: since, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500 } }
+      responses:
+        '200': { description: '{"evaluations": [...]}: approval, rule, resolve, mode, evidence, checks, actual status and decider, agreement.' }
+        '403': { $ref: '#/components/responses/Error' }
+  /api/gate/v1/policy/report:
+    get:
+      tags: [policy]
+      operationId: policyReport
+      summary: Agreement per rule (owner only); candidate marks rules with enough agreement and no disagreement
+      parameters:
+        - { name: since, in: query, schema: { type: string } }
+      responses:
+        '200': { description: '{"rules": [{rule, resolve, total, agree, disagree, escalated, undecided, pending, evidence, candidate}]}' }
+        '403': { $ref: '#/components/responses/Error' }
+  /api/gate/v1/policy/replay:
+    post:
+      tags: [policy]
+      operationId: policyReplay
+      summary: Evaluate every request since a time again with the current policy and compare (owner only; scope decide)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { since: { type: string, format: date-time }, source: { type: string } } }
+      responses:
+        '200': { description: '{"evaluated": n}' }
+        '403': { $ref: '#/components/responses/Error' }
 components:
   securitySchemes:
     bearer:
@@ -382,7 +418,8 @@ components:
             `items` is present only for a review: the list, in request order, of each
             item's `{"id", "digest", "fields"}` (`fields` always an object); title,
             summary, facts and flags are not digested. Without items the digest is the
-            one it always was. `approvalapi.RequestDigestItems` (and
+            one it always was. `context`, when present, is in the digest too
+            (`"context": …`, omitted when absent). `approvalapi.RequestDigestContext` (and
             `SubmitRequest.Digest`) compute it.
         expires_at: { type: string, format: date-time }
         prompt:
@@ -395,6 +432,9 @@ components:
           maxItems: 100
           description: The items of a review (required for kind `review`, refused otherwise).
           items: { $ref: '#/components/schemas/Item' }
+        context:
+          $ref: '#/components/schemas/RequestContext'
+
       description: |
         `requested` needs `audience` and a positive `ttl_seconds` for grant kinds; for
         choice, question and secret_request it may be empty. `prompt` is required for
@@ -405,6 +445,67 @@ components:
         `review` asks for a decision on each of `items` (a batch); it grants nothing,
         so `requested` may be empty, and takes no `prompt` or `secret_intake`.
         The request body is at most 256 KiB.
+    RequestContext:
+      type: object
+      required: [version, agent]
+      description: |
+        The producer's request context for the policy engine (docs/policy.md):
+        request-context/v1. Paths are absolute and clean; no argument values or secrets.
+        `created_by` is the producer's proof from its run history that the agent created a
+        path or resource; absent means unknown. `evidence` entries are pointers Gatecrasher
+        checks itself.
+      properties:
+        version: { type: string, const: request-context/v1 }
+        run_id: { type: string }
+        session_id: { type: string }
+        agent:
+          type: object
+          required: [id]
+          properties: { id: { type: string }, seat: { type: string }, harness: { type: string }, role: { type: string } }
+        cwd: { type: string }
+        workspace:
+          type: object
+          properties: { root: { type: string }, repo: { type: string }, branch: { type: string }, worktree: { type: string }, worktree_owner_run: { type: string } }
+        segments:
+          type: array
+          maxItems: 32
+          items:
+            type: object
+            required: [tool_id]
+            properties:
+              tool_id: { type: string, examples: ['tool:cli/git/push'] }
+              effects: { type: array, items: { type: string } }
+              flags: { type: array, items: { type: string } }
+              paths:
+                type: array
+                items:
+                  type: object
+                  required: [path, op, area]
+                  properties:
+                    path: { type: string }
+                    op: { type: string, enum: [read, write, delete, exec] }
+                    area: { type: string, enum: [tmp, scratch, worktree, workspace, other] }
+                    created_by: { $ref: '#/components/schemas/CreatedBy' }
+              resources:
+                type: array
+                items:
+                  type: object
+                  required: [kind, id, op]
+                  properties:
+                    kind: { type: string, examples: [database, branch, worktree, service, file] }
+                    id: { type: string }
+                    op: { type: string }
+                    created_by: { $ref: '#/components/schemas/CreatedBy' }
+        evidence:
+          type: array
+          items:
+            type: object
+            required: [kind, for, ref]
+            properties: { kind: { type: string, examples: [backup] }, for: { type: string }, ref: { type: string } }
+    CreatedBy:
+      type: object
+      required: [agent]
+      properties: { agent: { type: string }, run_id: { type: string }, at: { type: string, format: date-time } }
     Item:
       type: object
       required: [id, digest, title]
@@ -549,6 +650,15 @@ components:
               - type: object
                 properties:
                   outcome: { $ref: '#/components/schemas/ItemDecision' }
+        policy:
+          type: object
+          description: "The policy engine's latest evaluation; in shadow mode, what it would have decided (it never decides)."
+          properties:
+            rule: { type: string }
+            resolve: { type: string, examples: [self, owner, 'agents:approve.ops'] }
+            mode: { type: string, enum: [shadow, live] }
+            reason: { type: string }
+            evidence: { type: string, enum: [strong, weak, none] }
         outcome:
           type: object
           properties:

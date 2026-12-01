@@ -75,7 +75,11 @@ type Service struct {
 
 	mu      sync.Mutex
 	waiters map[string][]chan struct{}
-	changed chan struct{} // closed and replaced on every change (the event stream's wake)
+
+	// policy is the shadow policy engine (policy.go), or nil.
+	policy    Evaluator
+	policySem chan struct{}
+	changed   chan struct{} // closed and replaced on every change (the event stream's wake)
 }
 
 // New opens the inbox on st and loads (or creates) the decision signing key.
@@ -221,6 +225,9 @@ func (s *Service) Submit(ctx context.Context, caller libauth.Principal, req appr
 		s.notify(out.ApprovalID)
 	} else if created {
 		s.broadcast()
+	}
+	if created {
+		s.evaluateAsync(out.ApprovalID)
 	}
 	return out, created, nil
 }
@@ -401,6 +408,9 @@ func (s *Service) Withdraw(ctx context.Context, caller libauth.Principal, id str
 		changed = true
 		r.Status = string(approvalapi.StatusWithdrawn)
 		out = r.answer()
+		if err = s.compare(ctx, tx, id, approvalapi.StatusWithdrawn, now); err != nil {
+			return err
+		}
 		return event(ctx, tx, id, "withdrawn", caller.ID, map[string]any{}, now)
 	})
 	if err != nil {
@@ -546,6 +556,9 @@ func (s *Service) decide(ctx context.Context, tx store.Tx, r row, who approvalap
 		r.ID, jti, string(outcome), who.Sub, string(who.Kind), principal, string(nj), now.Format(ts), s.kid, jws, string(rj)); err != nil {
 		return err
 	}
+	if err = s.compare(ctx, tx, r.ID, status, now); err != nil {
+		return err
+	}
 	return event(ctx, tx, r.ID, "decided", principal, map[string]any{"outcome": outcome, "decider": who, "jti": jti, "note": note}, now)
 }
 
@@ -621,6 +634,9 @@ func (s *Service) Sweep(ctx context.Context) (int, error) {
 		}
 		for _, id := range ids {
 			if err = expire(ctx, tx, id, now); err != nil {
+				return err
+			}
+			if err = s.compare(ctx, tx, id, approvalapi.StatusExpired, now); err != nil {
 				return err
 			}
 		}

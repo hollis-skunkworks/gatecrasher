@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Add the policy engine in shadow mode (docs/policy.md): rules (`policy.yaml`) and the owner's
+  preferences (`preferences.yaml`) as data; each request is evaluated against them, the request
+  context, Registry tool facts and backup evidence Gatecrasher checks itself, and the evaluation
+  is stored and compared with the actual decision. Nothing is decided by policy yet. New optional
+  `context` (request-context/v1) on the submit, in the digest when present. Cards carry `policy`.
+  Owner-only routes: `/api/gate/v1/policy/{evaluations,report,replay}`. Seed rules and
+  preferences in `internal/policy/seed/`.
 - Surface v0.28.8: stacked pop-ups share the height, so a review batch under another pop-up keeps its actions in view.
 - Surface v0.28.7: the review card scrolls with its actions pinned; the card modal closes with Esc, its X or a backdrop click (without answering); the Requests window no longer polls chat or align, which Gatecrasher does not serve.
 - Fix: `identity recover` and `identity setup-link` (Substrate offline sign-in links) now start the identity module; they were unreachable.

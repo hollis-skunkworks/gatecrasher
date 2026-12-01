@@ -1,0 +1,61 @@
+# Gatecrasher policy rules (docs/policy.md). Version 1: every rule runs in shadow mode. A rule
+# graduates to live only when the owner approves it by name (record it in Tesseract
+# project/gatecrasher/memory/decisions). First match wins; no match escalates to the owner.
+version: 1
+rules:
+  - id: own-tmp-delete
+    description: The agent writes or deletes only files it created under its own tmp, scratch or worktree.
+    resolve: self
+    mode: shadow
+    max_tier: critical
+    match:
+      kinds: [command_run]
+      effects_subset: [read, write, destructive]
+      flag_rules_none: true
+      paths: {areas: [tmp, scratch, worktree], ops: [read, write, delete], created_by: requester, required: true}
+      rate: {per_hour: 60}
+    constraints: {sandbox: write-scoped}
+    expires_after: 10m
+
+  - id: own-git
+    description: Git on the agent's own branches and worktrees; never protected branches, never a force-push flag rule.
+    resolve: self
+    mode: shadow
+    max_tier: critical
+    match:
+      kinds: [command_run]
+      tool_ids: ["tool:cli/git*"]
+      flag_rules_none: true
+      flags_none: [--force, -f, --force-with-lease, --mirror, --delete]
+      resources: {kinds: [branch, worktree], created_by: requester, protected_branches: [main, master, release], required: true}
+      rate: {per_hour: 60}
+    expires_after: 10m
+
+  - id: backup-then-delete
+    description: Delete a database or file only with a verified, recent backup of exactly it.
+    resolve: self
+    mode: shadow
+    max_tier: critical
+    match:
+      kinds: [command_run]
+      effects_subset: [read, write, destructive]
+      flag_rules_none: true
+      preconditions:
+        - backup_verified: {max_age: 24h}
+      rate: {per_hour: 10}
+    constraints: {dry_run_first: true}
+    expires_after: 10m
+
+  - id: workspace-read-build-test
+    description: Reads, builds and tests inside the workspace (no network beyond package registries, no destructive effect).
+    resolve: self
+    mode: shadow
+    max_tier: elevated
+    match:
+      kinds: [command_run]
+      effects_subset: [read, exec, write]
+      effects_none: [destructive, network, spend]
+      flag_rules_none: true
+      paths: {areas: [workspace, worktree, tmp, scratch]}
+      rate: {per_hour: 240}
+    expires_after: 10m
