@@ -65,8 +65,13 @@ No replacement modules or workspace overrides are required.
 
 ```sh
 go mod download
+# the owner's interface page (optional; without it the binary serves the API only)
+npm ci && npm run ui:verify && SURFACE_APP=gatecrasher npx vite build --config web/vite.config.ts
 go build ./cmd/gatecrasher
 ```
+
+The owner's interface (Surface's desk with the approvals module) is described in the
+[runbook](docs/runbook.md#the-owners-interface-gatecrasherui).
 
 See [identity bootstrap](docs/identity-bootstrap.md) and the
 [runbook](docs/runbook.md) before configuring a daemon. Deployment descriptors

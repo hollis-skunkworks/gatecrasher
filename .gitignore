@@ -25,3 +25,10 @@ substrate.local.yaml
 # Release build staging written at the repo root by the shared build workflow (go-app-build.yml);
 # untracked, it makes the Go build stamp the binary as +dirty.
 /dist/
+
+# The page (web/): installed packages, and the built page the binary embeds.
+/node_modules/
+/cmd/gatecrasher/webui/dist/*
+!/cmd/gatecrasher/webui/dist/.gitkeep
+# Written by surfacePage() at build time; the path is this machine's.
+/web/src/generated/surface-modules.css

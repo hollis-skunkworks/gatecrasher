@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add the owner's interface (`gatecrasher.ui`), Gatecrasher's first GUI: Surface's core
+  (v0.28) with its approvals module, embedded on the same listener behind an owner gate
+  (the owner key or `ui.owner_user`'s session, through Gatecrasher's identity). Review
+  batches render with per-item decisions; the Requests window filters by tier, source and
+  kind. Substrate moved to the Surface release's pin. The build embeds the page.
 - Add review batches: kind `review` with `items` (id, digest, title, summary, facts,
   flags, editable fields). The request digest covers each item's id, digest and fields
   (`items` omitted when empty, so existing digests are unchanged). Decide takes per-item

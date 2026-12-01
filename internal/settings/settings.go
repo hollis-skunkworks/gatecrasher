@@ -23,6 +23,46 @@ type Settings struct {
 	ProducerTokenFile string            `json:"producer_token_file"`
 	Approvals         Approvals         `json:"approvals"`
 	Auth              Auth              `json:"auth"`
+	UI                UI                `json:"ui"`
+}
+
+// UI is the owner's interface: Surface's desk with its approvals module, served on the
+// same listener (/ and the page's /api routes; Gatecrasher's own routes are unchanged).
+// Only the owner may use it: a verified caller whose id is approvals.owner.principal or
+// OwnerUser. The approvals module follows and decides as the owner with the key in
+// OwnerKeyFile, so a decision made in the interface is the owner's, signed as before.
+type UI struct {
+	Enabled bool `json:"enabled"`
+	// OwnerUser is the owner's sign-in identity (user:<id>), whose session opens the
+	// interface; the owner key (approvals.owner.principal) is admitted too.
+	OwnerUser string `json:"owner_user"`
+	// OwnerKeyFile holds the owner's Gatecrasher key (approval read and decide). It must
+	// be the key of approvals.owner.principal. Read when used, never logged.
+	OwnerKeyFile string `json:"owner_key_file"`
+}
+
+func (u UI) validate(a Approvals) error {
+	if !u.Enabled {
+		return nil
+	}
+	switch {
+	case a.Owner.Principal == "":
+		return fmt.Errorf("gatecrasher: ui needs approvals.owner")
+	case u.OwnerKeyFile == "":
+		return fmt.Errorf("gatecrasher: ui.owner_key_file is required")
+	case u.OwnerUser != "" && !strings.HasPrefix(u.OwnerUser, "user:"):
+		return fmt.Errorf("gatecrasher: ui.owner_user must be a user:<id> identity")
+	}
+	return nil
+}
+
+// UIOwners are the principal ids the interface admits.
+func (s Settings) UIOwners() []string {
+	out := []string{s.Approvals.Owner.Principal}
+	if s.UI.OwnerUser != "" {
+		out = append(out, s.UI.OwnerUser)
+	}
+	return out
 }
 
 // Trust modes.
@@ -128,6 +168,9 @@ func Parse(raw any) (Settings, error) {
 		return s, err
 	}
 	if err = s.Auth.validate(); err != nil {
+		return s, err
+	}
+	if err = s.UI.validate(s.Approvals); err != nil {
 		return s, err
 	}
 	return s, nil
