@@ -184,6 +184,40 @@ whatever `kind` it claims: the owner is matched by principal id, and an
 callback and recipe routes keep accepting only Gatecrasher's own keys. `standalone`
 (the default) trusts only Gatecrasher's own keys.
 
+## The owner's interface (`gatecrasher.ui`)
+
+Gatecrasher serves its first GUI on the same listener: Surface's desk with the approvals
+module (`cmd/gatecrasher/surface.go`), embedded in Gatecrasher's own server. Gatecrasher's
+routes, Host check and identity are unchanged; the page and its `/api` routes are added.
+
+```yaml
+gatecrasher:
+  ui:
+    enabled: true
+    owner_user: "user:usr_..."         # the owner's sign-in identity (identity_users id)
+    owner_key_file: /path/to/owner.key  # the key of approvals.owner.principal
+identity:
+  public_url: https://gatecrasher.example.test   # behind a TLS proxy: cookie Secure, passkey origin
+  trusted_proxies: ["127.0.0.1/32"]
+```
+
+- Sign-in is Gatecrasher's own identity: the owner signs in with the username and password
+  (and passkey or TOTP, when set) created by `gatecrasher identity setup`. Only a verified
+  caller whose id is `approvals.owner.principal` or `ui.owner_user` reaches the interface's
+  API (anyone else: 401 or 403); the page itself is served to anyone so it can show the
+  sign-in. There is no MCP endpoint.
+- The approvals module follows `/api/gate/v1/events` and decides over loopback with
+  `owner_key_file` (env `SURFACE_APPROVALS_URL` / `SURFACE_APPROVALS_KEY_FILE`, set by the
+  server; the interface's own settings override them). A decision made in the page is
+  therefore the owner's, `decider.kind: human`, signed exactly as before.
+- Review batches show as one card with a row per item (approve, edit, reject); the Requests
+  window lists every approval with tier, source and kind filters.
+- Surface's data (its database and the module's store) is in `<data dir>/surface`, apart from
+  `gatecrasher.db`. Back it up with the rest; losing it loses only the interface's state.
+- The page is built into the binary by the build workflow (`npm ci`, `npm run ui:verify`,
+  `vite build` into `cmd/gatecrasher/webui/dist`). A binary built without it serves the API
+  only and logs that.
+
 ## Storage and recovery
 
 Use a private local file SQLite database, WAL and FULL synchronous. One process

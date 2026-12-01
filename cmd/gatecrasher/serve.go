@@ -121,6 +121,20 @@ func serve(ctx context.Context, app *module.App, ready func(net.Addr)) error {
 	if err != nil {
 		return err
 	}
+	// The owner's interface (gatecrasher.ui), on the same listener.
+	if cfg.UI.Enabled {
+		hc, _ := app.Config["httphost"].(map[string]any)
+		listen, _ := hc["addr"].(string)
+		if listen == "" {
+			return errNoListen
+		}
+		u, uerr := startUI(ctx, cfg, filepath.Dir(st.Config().SQLite.Path), listen)
+		if uerr != nil {
+			return uerr
+		}
+		defer func() { _ = u.Stop(context.Background()) }()
+		handler = u.handler(handler, id, cfg.UIOwners())
+	}
 	// Outermost first: the Host check (DNS rebinding) and forwarding-header hygiene, then the
 	// session cookie becomes the bearer the guard verifies, then the host (guard, routes, SPA).
 	handler = hostguard.Handler(cfg.AllowedHosts, id.Middleware(handler))

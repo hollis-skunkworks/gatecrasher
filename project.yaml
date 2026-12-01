@@ -15,7 +15,8 @@ interfaces:
   - { type: daemon, name: gatecrasher, auth: enforce }
   - { type: api, name: gatecrasher API, auth: enforce }
   - { type: cli, name: gatecrasher, auth: enforce }
-substrate: { variant: app-host, profile: agentic, version: v0.1.1-0.20261115214401-89a05ede0291 }
+  - { type: web, name: Gatecrasher (owner's interface, Surface), auth: enforce }
+substrate: { variant: app-host, profile: agentic, version: v0.1.1-0.20261130200758-147f32dc0b5f }
 deploy: { fleet: deploy.yaml, cerberus: gatecrasher.cerberus.yaml }
 release: { tagging: semver }
 metadata:

@@ -10,6 +10,7 @@ Direction set by the owner on 2026-11-19. Earlier text saying "Tachyon owns the 
 
 - `cmd/gatecrasher/substrate.yaml` — the manifest: modules and config defaults. `substrate_wiring.go` is generated from it (`substrate generate`); never edit it.
 - `cmd/gatecrasher/serve.go` — the HTTP handler stack: Host check, identity middleware, the host (guard and scoped routes).
+- `cmd/gatecrasher/surface.go` — the owner's interface: Surface's core with its approvals module, behind the owner gate (`gatecrasher.ui`). The page is `web/` (Surface's page, `web/src/generated/gatecrasher.ts` lists its modules); `src/components` copies are verified against the Surface registry (`npm run ui:verify`), never edited.
 - `internal/api/api.go` — every route and the scope it needs. The owner of a row is the verified principal, never a request field.
 - `internal/service/service.go` — the service layer, the only code that runs SQL; handlers call it. `.golangci.transport.yml` (second lint run) enforces that; `docs/transport-boundary.md` says how.
 - `internal/storage/migrations/sqlite/00001_init.sql` — the schema. Until the first release this is the only migration.

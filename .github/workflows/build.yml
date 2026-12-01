@@ -23,6 +23,14 @@ jobs:
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
+      - uses: actions/setup-node@v5
+        with: { node-version: "22", cache: npm }
+      # The owner's interface (cmd/gatecrasher/surface.go): the page the binary embeds.
+      - name: Build the page
+        run: |
+          npm ci
+          npm run ui:verify
+          SURFACE_APP=gatecrasher SURFACE_OUT="$PWD/cmd/gatecrasher/webui/dist" npx vite build --config web/vite.config.ts
       - run: go vet ./... && go test -race -count=1 ./...
         env: { CGO_ENABLED: "1" }
       - id: meta
