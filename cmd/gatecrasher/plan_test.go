@@ -20,6 +20,8 @@ func TestPlan(t *testing.T) {
 		{[]string{"serve", "--managed", "--addr", "127.0.0.1:8089"}},
 		{[]string{"identity", "setup", "--username", "owner"}},
 		{[]string{"identity", "key", "create", "--name", "x"}},
+		{[]string{"identity", "recover", "--user", "owner", "--url", "https://gatecrasher.example.test"}},
+		{[]string{"identity", "setup-link", "--url", "https://gatecrasher.example.test"}},
 	}
 	for _, c := range full {
 		if p := plan(c.args); !p.prepare || !slices.Equal(p.modules, substrateModules) {
