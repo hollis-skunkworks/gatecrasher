@@ -12,7 +12,7 @@ require (
 	github.com/hollis-labs/libs/security/auth v0.4.0
 	github.com/hollis-labs/libs/security/policy v0.1.0
 	github.com/hollis-labs/substrate v0.1.1-0.20261130200758-147f32dc0b5f
-	github.com/hollis-labs/surface v0.28.5
+	github.com/hollis-labs/surface v0.28.7
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.0.9
 	golang.org/x/sys v0.49.0
