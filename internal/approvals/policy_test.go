@@ -63,7 +63,9 @@ func waitEval(t *testing.T, svc *approvals.Service, id string) approvals.PolicyE
 
 func TestPolicyShadow(t *testing.T) {
 	ctx := context.Background()
-	svc, c, _ := open(t, cfg(false))
+	a := cfg(false)
+	a.Owner.Sub = "human:chrispian"
+	svc, c, _ := open(t, a)
 	svc.WithPolicy(seedEngine(t))
 	own := &approvalapi.RequestContext{Version: approvalapi.ContextVersion, Agent: approvalapi.ContextAgent{ID: "agt_a"}, Cwd: "/w",
 		Segments: []approvalapi.Segment{{ToolID: "tool:cli/rm", Paths: []approvalapi.PathRef{{Path: "/tmp/agt_a/x", Op: "delete", Area: "tmp", CreatedBy: &approvalapi.CreatedBy{Agent: "agt_a"}}}}}}
