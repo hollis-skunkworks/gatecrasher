@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Surface v0.28.8: stacked pop-ups share the height, so a review batch under another pop-up keeps its actions in view.
 - Surface v0.28.7: the review card scrolls with its actions pinned; the card modal closes with Esc, its X or a backdrop click (without answering); the Requests window no longer polls chat or align, which Gatecrasher does not serve.
 - Fix: `identity recover` and `identity setup-link` (Substrate offline sign-in links) now start the identity module; they were unreachable.
 - Add the owner's interface (`gatecrasher.ui`), Gatecrasher's first GUI: Surface's core
