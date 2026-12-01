@@ -47,6 +47,16 @@ type Evaluation struct {
 	Checks            []Check        `json:"checks,omitempty"`
 	Tools             []ToolFacts    `json:"tools,omitempty"`
 	Backups           []BackupCheck  `json:"backups,omitempty"`
+	// Misses say, for each rule that did not match, the first check it failed: why the
+	// request was not resolved lower.
+	Misses []Miss `json:"misses,omitempty"`
+}
+
+// Miss is a rule that did not match and the first check it failed.
+type Miss struct {
+	Rule   string `json:"rule"`
+	Check  string `json:"check"`
+	Detail string `json:"detail,omitempty"`
 }
 
 // RateCounter says how many times a rule resolved for an agent since a time.
@@ -85,6 +95,12 @@ func (e *Engine) Evaluate(ctx context.Context, in Input) Evaluation {
 		r := &e.Policy.Rules[i]
 		checks, backups, strength, ok := e.match(ctx, r, in, rc, tools, now())
 		if !ok {
+			for _, c := range checks {
+				if !c.OK {
+					ev.Misses = append(ev.Misses, Miss{Rule: r.ID, Check: c.Name, Detail: c.Detail})
+					break
+				}
+			}
 			continue
 		}
 		ev.Rule, ev.RuleVersion, ev.Resolve, ev.Checks, ev.Backups, ev.Evidence = r.ID, r.Version, r.Resolve, checks, backups, strength

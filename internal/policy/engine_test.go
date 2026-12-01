@@ -63,6 +63,15 @@ func TestOwnTmpDelete(t *testing.T) {
 		if ev.Resolve != ResolveOwner {
 			t.Fatalf("not owned: %+v", ev)
 		}
+		var miss Miss
+		for _, m := range ev.Misses {
+			if m.Rule == "own-tmp-delete" {
+				miss = m
+			}
+		}
+		if miss.Check != "segment 1 (tool:cli/rm): path /tmp/x" || !strings.Contains(miss.Detail, "created by") {
+			t.Fatalf("miss %+v", ev.Misses)
+		}
 	}
 	// A matched flag rule (rm -rf): owner.
 	ev = e.Evaluate(context.Background(), req(approvalapi.Segment{ToolID: "tool:cli/rm", Flags: []string{"-rf"}, Paths: []approvalapi.PathRef{{Path: "/tmp/agt_a/x", Op: "delete", Area: "tmp", CreatedBy: mine}}}))

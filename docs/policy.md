@@ -137,8 +137,11 @@ A precondition is checked by Gatecrasher, never accepted as a claim. v1 has one 
 
 The engine evaluates on submit, and again when context or policy changes. The result is a
 **policy evaluation**: `{rule, rule_version, policy_digest, resolve, reason, constraints,
-evidence[], registry[], mode}`.
+evidence[], registry[], mode, misses}`.
 
+- `misses` names, for each rule that did not match, the first check it failed. That is why the
+  request was not resolved lower: for example, unknown provenance (`created by unknown`) or a
+  tier above the rule's `max_tier`.
 - **Shadow** (every rule in v1): the evaluation is stored and an event `policy_evaluated`
   joins the stream. Nothing is decided. When the actual decision arrives, it is compared with the
   evaluation (`agree` / `disagree` / `escalated`) and recorded.
