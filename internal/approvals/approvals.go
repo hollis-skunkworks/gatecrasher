@@ -29,7 +29,7 @@ import (
 
 // Limits on what a submit may carry.
 const (
-	MaxBody        = 64 << 10
+	MaxBody        = 256 << 10
 	maxKey         = 128
 	maxShort       = 64
 	maxPurpose     = 2000
@@ -444,6 +444,10 @@ func (s *Service) Decide(ctx context.Context, caller libauth.Principal, id strin
 		if !s.mayRead(caller, r) {
 			return fail(http.StatusNotFound, approvalapi.ErrCodeNotFound, "No such approval")
 		}
+		// Nobody decides their own request, whatever else they may decide.
+		if caller.ID == r.Submitter {
+			return fail(http.StatusForbidden, approvalapi.ErrCodeNotDecider, "The submitter of a request cannot decide it")
+		}
 		if r.Status == string(approvalapi.StatusPending) && r.Expires <= now.Format(ts) {
 			// The sweep before this transaction expires it; nothing is written here.
 			return fail(http.StatusConflict, approvalapi.ErrCodeTerminal, "The approval has expired")
@@ -484,7 +488,11 @@ func (s *Service) Decide(ctx context.Context, caller libauth.Principal, id strin
 					return err
 				}
 				out = approvalapi.DecideResponse{Approval: r.answer(), Shadow: true}
-				return event(ctx, tx, r.ID, "shadow_decided", caller.ID, map[string]any{"outcome": in.Outcome, "decider": sub, "note": in.Note}, now)
+				detail := map[string]any{"outcome": in.Outcome, "decider": sub, "note": in.Note}
+				if resp != nil && len(resp.Items) > 0 {
+					detail["items"] = resp.Items
+				}
+				return event(ctx, tx, r.ID, "shadow_decided", caller.ID, detail, now)
 			}
 		default:
 			return fail(http.StatusForbidden, approvalapi.ErrCodeNotDecider, "Only the owner decides "+r.Tier+" requests")

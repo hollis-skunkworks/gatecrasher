@@ -21,7 +21,7 @@ import (
 // request for the grant in Requested.
 func grantKind(kind string) bool {
 	switch kind {
-	case approvalapi.KindChoice, approvalapi.KindQuestion, approvalapi.KindSecretRequest:
+	case approvalapi.KindChoice, approvalapi.KindQuestion, approvalapi.KindSecretRequest, approvalapi.KindReview:
 		return false
 	}
 	return true
@@ -37,7 +37,18 @@ var (
 func (s *Service) validateKind(req approvalapi.SubmitRequest, now time.Time) error {
 	bad := func(msg string) error { return fail(http.StatusBadRequest, approvalapi.ErrCodeInvalid, msg) }
 	p := req.Prompt
+	if req.Kind != approvalapi.KindReview && len(req.Items) > 0 {
+		return bad("items are only for review")
+	}
 	switch req.Kind {
+	case approvalapi.KindReview:
+		if p != nil || req.SecretIntake != nil {
+			return bad("a review takes items, not prompt or secret_intake")
+		}
+		if err := approvalapi.ValidateItems(req.Items); err != nil {
+			return bad(err.Error())
+		}
+		return nil
 	case approvalapi.KindChoice, approvalapi.KindQuestion:
 		if req.SecretIntake != nil {
 			return bad("secret_intake is only for secret_request")
@@ -102,7 +113,19 @@ func (s *Service) originsFor(source string) []string {
 func checkResponse(req approvalapi.SubmitRequest, in approvalapi.DecideRequest) (*approvalapi.Response, error) {
 	bad := func(msg string) error { return fail(http.StatusBadRequest, approvalapi.ErrCodeInvalid, msg) }
 	approve := in.Outcome == approvalapi.OutcomeApproved
+	if req.Kind != approvalapi.KindReview && len(in.Items) > 0 {
+		return nil, bad("items are only for review requests")
+	}
 	switch req.Kind {
+	case approvalapi.KindReview:
+		if in.Choice != "" || in.Answer != "" {
+			return nil, bad("a review takes items, not choice or answer")
+		}
+		items, err := approvalapi.ResolveItems(req.Items, in.Outcome, in.Items)
+		if err != nil {
+			return nil, bad(err.Error())
+		}
+		return &approvalapi.Response{Items: items}, nil
 	case approvalapi.KindChoice:
 		if in.Answer != "" {
 			return nil, bad("a choice takes choice, not answer")
@@ -244,7 +267,7 @@ func (s *Service) loadDecision(ctx context.Context, id string) (decisionRow, err
 		return d, err
 	}
 	var resp approvalapi.Response
-	if json.Unmarshal([]byte(rj), &resp) == nil && resp != (approvalapi.Response{}) {
+	if json.Unmarshal([]byte(rj), &resp) == nil && !resp.Empty() {
 		d.Response = &resp
 	}
 	return d, nil
@@ -267,6 +290,27 @@ func buildCard(r row, req approvalapi.SubmitRequest, d decisionRow) approvalapi.
 	}
 	deny := approvalapi.CardAction{Kind: approvalapi.ActionDeny, Label: "Deny", Outcome: approvalapi.OutcomeDenied, Decide: decide}
 	switch req.Kind {
+	case approvalapi.KindReview:
+		c.Type = approvalapi.CardReview
+		c.Title = fmt.Sprintf("%s: review %d items", req.Source, len(req.Items))
+		if len(req.Items) == 1 {
+			c.Title = fmt.Sprintf("%s: review %s", req.Source, req.Items[0].Title)
+		}
+		var outcomes map[string]approvalapi.ItemDecision
+		if d.Response != nil {
+			outcomes = map[string]approvalapi.ItemDecision{}
+			for _, o := range d.Response.Items {
+				outcomes[o.ID] = o
+			}
+		}
+		for _, it := range req.Items {
+			ci := approvalapi.CardItem{Item: it}
+			if o, ok := outcomes[it.ID]; ok {
+				ci.Outcome = &o
+			}
+			c.Items = append(c.Items, ci)
+		}
+		c.Actions = append(c.Actions, approvalapi.CardAction{Kind: approvalapi.ActionApprove, Label: "Approve", Outcome: approvalapi.OutcomeApproved, Decide: decide}, deny)
 	case approvalapi.KindChoice:
 		c.Type, c.Title = approvalapi.CardChoose, req.Prompt.Question
 		deny.Label = "Decline"

@@ -147,6 +147,33 @@ The value goes from the owner's input **directly to `post_url`**, as the form fi
   closes `approved` with `response.secret_ref`: a reference, never the value.
 - To refuse, decide `denied`. A secret_request cannot be approved through decide.
 
+### review: a batch, decided item by item
+
+A `review` request (kind `review`, card type `review`) asks for a decision on each of its
+`items`: a batch of things a producer wants reviewed together (the Registry sends
+tool-classification proposals this way). Each item has an `id`, the producer's `digest`,
+a `title`, an optional `summary`, `facts` (label/value rows), `flags` (badges: why it needs
+review) and `fields`: the proposed values the decider may edit.
+
+Draw one row per item with Approve and Reject, an editor for its `fields` (strings,
+numbers, booleans, lists of strings), its facts and flags. Then decide once:
+
+```json
+{"outcome": "approved",
+ "items": [{"id": "tool:mcp/a/read", "outcome": "approved"},
+           {"id": "tool:mcp/a/write", "outcome": "approved", "edits": {"effect": "network"}},
+           {"id": "tool:mcp/a/drop", "outcome": "denied", "note": "too broad"}]}
+```
+
+Every item exactly once; `outcome` is `approved` exactly when some item is; edits only on
+approved items and only on the item's `fields`. The card's own Approve and Deny actions
+(no `items`) decide every item the same way. The signed decision carries
+`response.items`, each with the item's digest from the request, so the producer applies
+each outcome only to exactly what was shown. Approver agents can deny a review but not
+approve one; critical reviews are the owner's alone. A producer computes the request
+digest with `approvalapi.RequestDigestItems` (the items' id, digest and fields are
+digested; titles, summaries, facts and flags are not) and verifies with `Expect.Items`.
+
 ## Per-surface notes
 
 - **Tachyon**: subscribe with the owner credential; Tachyon's own approval inbox keeps

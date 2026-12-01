@@ -110,7 +110,7 @@ func verify(t *testing.T, svc *approvals.Service, a approvalapi.Approval, req ap
 	if err != nil {
 		t.Fatalf("verify: %v", err)
 	}
-	if err = c.Check(approvalapi.Expect{RequestID: req.IdempotencyKey, RequestDigest: req.RequestDigest, Tier: req.Tier, Requested: req.Requested, Owner: "chrispian"}); err != nil {
+	if err = c.Check(approvalapi.Expect{RequestID: req.IdempotencyKey, RequestDigest: req.RequestDigest, Tier: req.Tier, Requested: req.Requested, Owner: "chrispian", Items: req.Items}); err != nil {
 		t.Fatalf("check: %v", err)
 	}
 	return c

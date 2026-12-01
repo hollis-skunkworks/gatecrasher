@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Add review batches: kind `review` with `items` (id, digest, title, summary, facts,
+  flags, editable fields). The request digest covers each item's id, digest and fields
+  (`items` omitted when empty, so existing digests are unchanged). Decide takes per-item
+  outcomes and edits; the signed decision carries `response.items` with each item's
+  digest, and `Expect.Items` makes `Check` verify them. Approver agents can deny a review
+  but never approve one. The request body limit is 256 KiB.
+- Nobody decides a request they submitted (403 `not_decider`), whatever else they may
+  decide.
 - Fix: the owner can read and decide approvals. The owner is matched by
   `owner.principal` id on a verified caller (`user:<id>` session or `key:<id>` owner
   key); the operator-kind requirement, which a live identity never stamps, is gone.

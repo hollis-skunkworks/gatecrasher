@@ -154,6 +154,11 @@ paths:
           only (202, `shadow: true`) and the approval stays pending for the owner.
         - `critical`: the owner only (403 `not_decider`).
         - `ground`: decided on arrival; deciding again is 409 `terminal`.
+        - Nobody decides a request they submitted (403 `not_decider`).
+        - `review`: `items` decides each item (every item exactly once); without it every
+          item takes `outcome`. `outcome` must be `approved` exactly when some item is.
+          An approver agent may deny a review but never approve one (a review has no
+          audience, so it never fits a class ceiling: 403 `ceiling`).
         A caller that may not see the approval gets 404. `narrowed` may only drop
         requested scopes or shorten the TTL (400).
       parameters:
@@ -356,8 +361,8 @@ components:
         source: { type: string, examples: ['warden'] }
         kind:
           type: string
-          description: credential_grant (or any other approve/deny kind), choice, question or secret_request.
-          examples: [credential_grant, choice, question, secret_request]
+          description: credential_grant (or any other approve/deny kind), choice, question, secret_request or review.
+          examples: [credential_grant, choice, question, secret_request, review]
         tier: { $ref: '#/components/schemas/Tier' }
         approver_class:
           type: string
@@ -372,14 +377,24 @@ components:
           pattern: '^sha256:[0-9a-f]{64}$'
           description: |
             `sha256:` and the lowercase hex SHA-256 of the RFC 8785 (JCS) canonical JSON
-            of `{"principal":…, "requested":…, "tier":…}`, with `act` omitted when empty,
-            `constraints` always an object and `scopes` always an array.
-            `approvalapi.RequestDigest` computes it.
+            of `{"principal":…, "requested":…, "tier":…, "items":…}`, with `act` omitted
+            when empty, `constraints` always an object and `scopes` always an array.
+            `items` is present only for a review: the list, in request order, of each
+            item's `{"id", "digest", "fields"}` (`fields` always an object); title,
+            summary, facts and flags are not digested. Without items the digest is the
+            one it always was. `approvalapi.RequestDigestItems` (and
+            `SubmitRequest.Digest`) compute it.
         expires_at: { type: string, format: date-time }
         prompt:
           $ref: '#/components/schemas/Prompt'
         secret_intake:
           $ref: '#/components/schemas/SecretIntake'
+        items:
+          type: array
+          minItems: 1
+          maxItems: 100
+          description: The items of a review (required for kind `review`, refused otherwise).
+          items: { $ref: '#/components/schemas/Item' }
       description: |
         `requested` needs `audience` and a positive `ttl_seconds` for grant kinds; for
         choice, question and secret_request it may be empty. `prompt` is required for
@@ -387,6 +402,66 @@ components:
         `secret_intake` is required for secret_request, whose tier must be `critical` and
         whose `intake_url` must be on an origin the operator allowed for the source
         (`approvals.intake_origins`). Neither field is in the request digest.
+        `review` asks for a decision on each of `items` (a batch); it grants nothing,
+        so `requested` may be empty, and takes no `prompt` or `secret_intake`.
+        The request body is at most 256 KiB.
+    Item:
+      type: object
+      required: [id, digest, title]
+      description: |
+        One item of a review. `id`, `digest` and `fields` are in the request digest;
+        the rest is for display. `digest` is the producer's digest of the item's
+        substance; the signed decision repeats it per item, so a producer can tie each
+        outcome to exactly what was shown.
+      properties:
+        id: { type: string, pattern: '^[A-Za-z0-9._:/@-]{1,200}$', description: Unique in the request. }
+        digest: { type: string, minLength: 1, maxLength: 128 }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        summary: { type: string, maxLength: 2000 }
+        facts:
+          type: array
+          maxItems: 40
+          items:
+            type: object
+            required: [label, value]
+            properties:
+              label: { type: string, minLength: 1, maxLength: 64 }
+              value: { type: string, maxLength: 500 }
+        flags:
+          type: array
+          maxItems: 16
+          items: { type: string, pattern: '^[a-z0-9_.-]{1,64}$' }
+        fields:
+          type: object
+          maxProperties: 32
+          description: The proposed values a decider may edit. Names `[a-z0-9_]{1,64}`.
+          additionalProperties: { $ref: '#/components/schemas/FieldValue' }
+    FieldValue:
+      description: A field or edit value. Strings at most 500 bytes; lists at most 32 strings.
+      oneOf:
+        - { type: string, maxLength: 500 }
+        - { type: number }
+        - { type: boolean }
+        - { type: array, maxItems: 32, items: { type: string, maxLength: 500 } }
+    ItemDecision:
+      type: object
+      required: [id, outcome]
+      description: |
+        One item's outcome. In a DecideRequest `digest` is ignored. In a decision's
+        `response.items` Gatecrasher sets `digest` from the stored request, and every
+        item of the request appears exactly once, in request order.
+      properties:
+        id: { type: string }
+        digest: { type: string }
+        outcome: { type: string, enum: [approved, denied] }
+        edits:
+          type: object
+          description: |
+            Only on an approved item, only names of the item's `fields`: the decider's
+            values in place of the proposed ones (approved with edits). An edit equal to
+            the proposed value is dropped.
+          additionalProperties: { $ref: '#/components/schemas/FieldValue' }
+        note: { type: string, maxLength: 2000 }
     Prompt:
       type: object
       required: [question]
@@ -407,6 +482,10 @@ components:
         choice: { type: string }
         answer: { type: string, maxLength: 4000 }
         secret_ref: { type: string }
+        items:
+          type: array
+          description: A review's per-item outcomes, every item exactly once.
+          items: { $ref: '#/components/schemas/ItemDecision' }
     SecretProvidedRequest:
       type: object
       required: [intake_id, ref, provided_at]
@@ -418,8 +497,10 @@ components:
     Card:
       type: object
       description: |
-        `version: gatecrasher.card/v1`. `type` is approve, choose, answer or
-        request_secret. Each action other than provide_secret names its `decide` path;
+        `version: gatecrasher.card/v1`. `type` is approve, choose, answer,
+        request_secret or review. A review card lists `items`, each with its `outcome`
+        once decided; its approve and deny actions decide every item, and per-item
+        decisions go in the DecideRequest's `items`. Each action other than provide_secret names its `decide` path;
         POST a DecideRequest with the action's `outcome` (plus `choice` or `answer`).
         provide_secret is the `secret` form: one field (`field`, "value") posted
         write-only to `secret.post_url`; a surface must keep the value out of any model
@@ -428,7 +509,7 @@ components:
       properties:
         version: { type: string, const: gatecrasher.card/v1 }
         approval_id: { type: string }
-        type: { type: string, enum: [approve, choose, answer, request_secret] }
+        type: { type: string, enum: [approve, choose, answer, request_secret, review] }
         status: { $ref: '#/components/schemas/Status' }
         tier: { $ref: '#/components/schemas/Tier' }
         kind: { type: string }
@@ -460,6 +541,14 @@ components:
             field: { type: string, const: value }
             expires_at: { type: string, format: date-time }
             write_only: { type: boolean, const: true }
+        items:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Item'
+              - type: object
+                properties:
+                  outcome: { $ref: '#/components/schemas/ItemDecision' }
         outcome:
           type: object
           properties:
@@ -523,6 +612,10 @@ components:
         note: { type: string, maxLength: 2000, description: Kept in the approval's event log, not in the decision. }
         choice: { type: string, description: The chosen choice id, approving a choice request. }
         answer: { type: string, maxLength: 4000, description: The answer, approving a question request. }
+        items:
+          type: array
+          description: Per-item decisions on a review; every item exactly once. Refused for other kinds.
+          items: { $ref: '#/components/schemas/ItemDecision' }
     DecideResponse:
       allOf:
         - $ref: '#/components/schemas/Approval'
@@ -543,7 +636,9 @@ components:
         `approvalapi.VerifyDecision` and `DecisionClaims.Check` do this. An approved
         `secret_request` is the exception: its decider is the producer itself
         (`kind: app`, `sub` = `aud`) with `response.secret_ref`; pass
-        `Expect.SecretRequest` to accept that.
+        `Expect.SecretRequest` to accept that. For a review, `response.items` holds every
+        item's outcome with the item's digest; pass the submitted items in `Expect.Items`
+        and Check refuses a decision that does not cover exactly those ids and digests.
       required: [iss, aud, jti, iat, exp, approval_id, request_id, request_digest, outcome, tier, decider, decided_at]
       properties:
         iss: { type: string, const: gatecrasher }
