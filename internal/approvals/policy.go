@@ -7,6 +7,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/hollis-labs/libs/core/store"
@@ -123,7 +124,11 @@ func (s *Service) compare(ctx context.Context, tx store.Tx, id string, status ap
 		return err
 	}
 	if sub.Valid {
-		decider = kind.String + ":" + sub.String
+		// The decider as kind:sub, unless the sub already names its kind (human:chrispian).
+		decider = sub.String
+		if !strings.HasPrefix(sub.String, kind.String+":") {
+			decider = kind.String + ":" + sub.String
+		}
 	}
 	rows, err := tx.QueryContext(ctx, `SELECT seq, resolve FROM policy_evaluations WHERE approval_id=? AND compared_at=''`, id)
 	if err != nil {
