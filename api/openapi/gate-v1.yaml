@@ -322,6 +322,44 @@ paths:
       responses:
         '200': { description: '{"evaluated": n}' }
         '403': { $ref: '#/components/responses/Error' }
+  /api/gate/v1/policy/graduations:
+    get:
+      tags: [policy]
+      operationId: policyGraduations
+      summary: Every policy-graduation request and its state (owner only)
+      responses:
+        '200': { description: '{"graduations": [{approval_id, rule, rule_digest, max_tier, per_hour, state, decided_at, until}]}; state is pending, active, expired, revoked, denied, stale or closed.' }
+        '403': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [policy]
+      operationId: policyRequestGraduation
+      summary: Put a policy-graduation request for one rule in the owner's queue (owner only; the owner then decides it)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rule, per_hour, days]
+              properties:
+                rule: { type: string }
+                max_tier: { type: string, enum: [ground, elevated, critical], description: "Defaults to the rule's; never above it." }
+                per_hour: { type: integer, minimum: 1, maximum: 1000 }
+                days: { type: integer, minimum: 1, maximum: 90 }
+      responses:
+        '201': { content: { application/json: { schema: { $ref: '#/components/schemas/SubmitResponse' } } }, description: The pending graduation request. }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /api/gate/v1/policy/graduations/{id}/revoke:
+    post:
+      tags: [policy]
+      operationId: policyRevokeGraduation
+      summary: End a graduation at once (owner only)
+      parameters:
+        - $ref: '#/components/parameters/ApprovalID'
+      responses:
+        '200': { description: '{"revoked": id}' }
+        '404': { $ref: '#/components/responses/Error' }
 components:
   securitySchemes:
     bearer:
@@ -770,6 +808,16 @@ components:
             scopes: { type: array, items: { type: string } }
             ttl_seconds: { type: integer, minimum: 1 }
         response: { $ref: '#/components/schemas/Response' }
+        policy:
+          type: object
+          description: A live policy decision's explanation (decider kind policy, sub policy:<rule>@<version>). Producers accept it only for rules in Expect.Policy.
+          properties:
+            rule: { type: string }
+            version: { type: integer }
+            rule_digest: { type: string }
+            policy_digest: { type: string }
+            graduation: { type: string, description: "The owner's policy-graduation approval id." }
+            reason: { type: string }
     JWK:
       type: object
       required: [kty, crv, kid, x]

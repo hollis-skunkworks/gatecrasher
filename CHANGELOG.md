@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Policy live mode (docs/policy.md). A rule decides for real only when all of these hold: it is
+  `mode: live`; the owner's preferences turn `live` on and don't `kill` it; the owner approved a
+  `policy-graduation` request for exactly its content (owner-only routes `policy/graduations`,
+  with revoke); and the request is within the graduation's tier and rate ceilings. Decisions are
+  signed as `policy:<rule>@<version>` with a `policy` explanation, and producers opt in per rule
+  with `Expect.Policy`. Nothing is graduated by default.
+- Backup evidence from the backup tools' own records: the nightly backup job's nightly SHA256SUMS and
+  sources.sh (strong), and fleet-install's deploy backups (weak).
 - Add the policy engine in shadow mode (docs/policy.md): rules (`policy.yaml`) and the owner's
   preferences (`preferences.yaml`) as data; each request is evaluated against them, the request
   context, Registry tool facts and backup evidence Gatecrasher checks itself, and the evaluation

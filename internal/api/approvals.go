@@ -29,6 +29,9 @@ type Approvals interface {
 	PolicyEvaluations(context.Context, libauth.Principal, approvals.PolicyFilter) ([]approvals.PolicyEvaluation, error)
 	PolicyReport(context.Context, libauth.Principal, string) ([]approvals.RuleReport, error)
 	PolicyReplay(context.Context, libauth.Principal, string, string) (int, error)
+	RequestGraduation(context.Context, libauth.Principal, approvals.GraduationRequest) (approvalapi.SubmitResponse, error)
+	Graduations(context.Context, libauth.Principal) ([]approvals.Graduation, error)
+	RevokeGraduation(context.Context, libauth.Principal, string) error
 }
 
 const defaultAwait = 30 * time.Second
@@ -48,6 +51,9 @@ func approvalRoutes() []Route {
 		{http.MethodGet, pathPolicy + "/evaluations", approvalapi.ScopeRead},
 		{http.MethodGet, pathPolicy + "/report", approvalapi.ScopeRead},
 		{http.MethodPost, pathPolicy + "/replay", approvalapi.ScopeDecide},
+		{http.MethodGet, pathPolicy + "/graduations", approvalapi.ScopeRead},
+		{http.MethodPost, pathPolicy + "/graduations", approvalapi.ScopeDecide},
+		{http.MethodPost, pathPolicy + "/graduations/{id}/revoke", approvalapi.ScopeDecide},
 	}
 }
 
@@ -65,6 +71,9 @@ func (h *Handler) mountApprovals(m *http.ServeMux) {
 	m.HandleFunc("GET "+pathPolicy+"/evaluations", h.guarded(approvalapi.ScopeRead, h.policyEvaluations))
 	m.HandleFunc("GET "+pathPolicy+"/report", h.guarded(approvalapi.ScopeRead, h.policyReport))
 	m.HandleFunc("POST "+pathPolicy+"/replay", h.guarded(approvalapi.ScopeDecide, h.policyReplay))
+	m.HandleFunc("GET "+pathPolicy+"/graduations", h.guarded(approvalapi.ScopeRead, h.graduations))
+	m.HandleFunc("POST "+pathPolicy+"/graduations", h.guarded(approvalapi.ScopeDecide, h.requestGraduation))
+	m.HandleFunc("POST "+pathPolicy+"/graduations/{id}/revoke", h.guarded(approvalapi.ScopeDecide, h.revokeGraduation))
 }
 
 type approvalHandler func(http.ResponseWriter, *http.Request, libauth.Principal)

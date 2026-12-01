@@ -11,3 +11,13 @@ allow:
   - {description: "reads, builds and tests in the workspace", rule: workspace-read-build-test}
 backup_roots:
   - /srv/data/backups
+# Live policy decisions: off until the owner turns them on. A rule decides only when it is
+# `mode: live`, graduated by the owner (a policy-graduation approval), within its ceilings, and
+# not listed in kill.
+live: false
+kill: []
+# The backup tools' own records, read to verify a backup before a delete: the nightly backup job's
+# nightly SHA256SUMS (+ sources.sh, name -> live path) and fleet-install's deploy backups.
+backup_sources:
+  nightly: {dir: /srv/data/backups/nightly/daily, sources_file: ~/.config/nightly-backup/sources.sh}
+  fleet: {dir: ~/.local/share/fleet/releases}

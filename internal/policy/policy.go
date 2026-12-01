@@ -8,6 +8,7 @@ package policy
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -57,6 +58,19 @@ type Rule struct {
 	// RequiresAllow: the rule applies only when the owner's preferences allow it by id. Every
 	// self rule requires it.
 	RequiresAllow bool `yaml:"requires_allow"`
+	digest        string
+}
+
+// Digest is the SHA-256 of the rule's content without its mode, so switching a rule between
+// shadow and live does not change it, and any other change does: a graduation is for exactly
+// this content.
+func (r *Rule) Digest() string { return r.digest }
+
+func ruleDigest(r Rule) string {
+	r.Mode, r.digest = "", ""
+	b, _ := json.Marshal(r)
+	sum := sha256.Sum256(b)
+	return "sha256:" + hex.EncodeToString(sum[:])
 }
 
 // Match is what a request must satisfy for a rule to apply. Every term given must hold; the
@@ -173,10 +187,41 @@ func Parse(raw []byte) (*Policy, error) {
 			}
 		}
 		seen[r.ID] = true
+		r.digest = ruleDigest(*r)
 	}
 	sum := sha256.Sum256(raw)
 	p.digest = "sha256:" + hex.EncodeToString(sum[:])
 	return &p, nil
+}
+
+// Sources are the configured backup sources.
+func (p *Preferences) Sources() []BackupSource {
+	var out []BackupSource
+	expand := func(s string) string {
+		if strings.HasPrefix(s, "~/") {
+			if h, err := os.UserHomeDir(); err == nil {
+				return h + s[1:]
+			}
+		}
+		return s
+	}
+	if n := p.BackupSources.Nightly; n != nil && n.Dir != "" {
+		out = append(out, NightlySource{Dir: expand(n.Dir), SourcesFile: expand(n.SourcesFile)})
+	}
+	if f := p.BackupSources.Fleet; f != nil && f.Dir != "" {
+		out = append(out, FleetSource{Dir: expand(f.Dir)})
+	}
+	return out
+}
+
+// Rule is the rule with this id.
+func (p *Policy) Rule(id string) (Rule, bool) {
+	for _, r := range p.Rules {
+		if r.ID == id {
+			return r, true
+		}
+	}
+	return Rule{}, false
 }
 
 // Preferences is the owner's preferences file (preferences.yaml). Never sends a match to the
@@ -186,7 +231,22 @@ type Preferences struct {
 	Allow []Preference `yaml:"allow"`
 	// BackupRoots are where backup evidence may live.
 	BackupRoots []string `yaml:"backup_roots"`
-	digest      string
+	// Live is the global switch for live policy decisions (default off): with it off no rule
+	// decides, whatever was graduated. Kill lists rules that may never decide live.
+	Live bool     `yaml:"live"`
+	Kill []string `yaml:"kill"`
+	// BackupSources are the backup tools' own records Gatecrasher reads to find a resource's
+	// backups by itself.
+	BackupSources struct {
+		Nightly *struct {
+			Dir         string `yaml:"dir"`
+			SourcesFile string `yaml:"sources_file"`
+		} `yaml:"nightly"`
+		Fleet *struct {
+			Dir string `yaml:"dir"`
+		} `yaml:"fleet"`
+	} `yaml:"backup_sources"`
+	digest string
 }
 
 // Digest is the SHA-256 of the file as read.
