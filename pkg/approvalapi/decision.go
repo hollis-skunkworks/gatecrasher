@@ -165,6 +165,9 @@ type Expect struct {
 	// secret reference: the producer's own intake received the value. A decline is
 	// still the owner's.
 	SecretRequest bool
+	// Items are the items of a review request: the decision must carry an outcome for
+	// each of them, with the item's digest (response.items).
+	Items []Item
 }
 
 // Check ties verified claims to the request: request id, digest and tier must match;
@@ -182,6 +185,15 @@ func (c DecisionClaims) Check(e Expect) error {
 	byProducer := e.SecretRequest && c.Outcome == OutcomeApproved && c.Decider.Kind == KindApp && c.Decider.Sub == c.Aud && c.Response != nil && c.Response.SecretRef != ""
 	if c.Tier == TierCritical && !byProducer && (c.Decider.Kind != KindHuman || e.Owner == "" || c.Decider.Sub != e.Owner) {
 		return fmt.Errorf("%w: a critical decision needs the owner", ErrMismatch)
+	}
+	var got []ItemDecision
+	if c.Response != nil {
+		got = c.Response.Items
+	}
+	if len(e.Items) > 0 || len(got) > 0 {
+		if err := checkItems(got, e.Items); err != nil {
+			return err
+		}
 	}
 	if n := c.Narrowed; n != nil {
 		for _, s := range n.Scopes {

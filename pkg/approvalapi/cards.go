@@ -40,6 +40,14 @@ type Response struct {
 	Choice    string `json:"choice,omitempty"`
 	Answer    string `json:"answer,omitempty"`
 	SecretRef string `json:"secret_ref,omitempty"`
+	// Items are the per-item outcomes of a review, every item exactly once, each with the
+	// item's digest from the request.
+	Items []ItemDecision `json:"items,omitempty"`
+}
+
+// Empty reports whether the response carries nothing.
+func (r Response) Empty() bool {
+	return r.Choice == "" && r.Answer == "" && r.SecretRef == "" && len(r.Items) == 0
 }
 
 // PathSecretProvidedSuffix is the secret-provided route: the producer reports that the
@@ -73,6 +81,7 @@ const (
 	CardChoose        CardType = "choose"  // pick one choice (or decline)
 	CardAnswer        CardType = "answer"  // answer a question (or decline)
 	CardRequestSecret CardType = "request_secret"
+	// CardReview (review.go) is a review: approve, edit or deny each item.
 )
 
 // ActionKind is one button or submit on a card.
@@ -109,7 +118,9 @@ type Card struct {
 	Deciders   string       `json:"deciders"` // "owner" or "owner, approve.<class>"
 	Actions    []CardAction `json:"actions"`
 	Secret     *SecretForm  `json:"secret,omitempty"`
-	Outcome    *CardOutcome `json:"outcome,omitempty"`
+	// Items are a review's items, each with its outcome once decided.
+	Items   []CardItem   `json:"items,omitempty"`
+	Outcome *CardOutcome `json:"outcome,omitempty"`
 }
 
 // CardAction is one thing the viewer can do. Decide is the call it makes (POST, JSON body

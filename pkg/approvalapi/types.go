@@ -127,6 +127,9 @@ type SubmitRequest struct {
 	Prompt *Prompt `json:"prompt,omitempty"`
 	// SecretIntake is the producer's one-use intake of a secret_request.
 	SecretIntake *SecretIntake `json:"secret_intake,omitempty"`
+	// Items are the items of a review request (review.go): required for kind review and
+	// refused for every other kind.
+	Items []Item `json:"items,omitempty"`
 }
 
 // SubmitResponse is the 201 (new) or 200 (same key, same digest) answer to a submit.
@@ -232,6 +235,9 @@ type DecideRequest struct {
 	Choice string `json:"choice,omitempty"`
 	// Answer is the answer text when approving a question request.
 	Answer string `json:"answer,omitempty"`
+	// Items are per-item decisions on a review request (review.go). Absent: every item
+	// takes Outcome.
+	Items []ItemDecision `json:"items,omitempty"`
 }
 
 // DecideResponse is the answer to a decide. Shadow is true when the decision was only
@@ -243,7 +249,7 @@ type DecideResponse struct {
 
 // More error codes, for the decide route.
 const (
-	ErrCodeNotDecider  = "not_decider" // 403: the caller may not decide this approval
+	ErrCodeNotDecider  = "not_decider" // 403: the caller may not decide this approval (never its own submitter)
 	ErrCodeCeiling     = "ceiling"     // 403: an approver agent's approval would exceed its class ceiling
 	ErrCodeUnavailable = "unavailable" // 503: approvals are not configured
 )
