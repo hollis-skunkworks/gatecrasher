@@ -34,8 +34,15 @@ type Check struct {
 
 // Evaluation is what the engine would do with one request, and why.
 type Evaluation struct {
-	Rule              string         `json:"rule,omitempty"`
-	RuleVersion       int            `json:"rule_version,omitempty"`
+	Rule        string `json:"rule,omitempty"`
+	RuleVersion int    `json:"rule_version,omitempty"`
+	RuleDigest  string `json:"rule_digest,omitempty"`
+	MaxTier     string `json:"max_tier,omitempty"`
+	// LiveEligible: the rule is live in the file, resolves self, and the owner's preferences let
+	// it decide (live on, not killed). Whether it decides also needs an active owner graduation
+	// for exactly this rule digest and the graduation's ceilings; the inbox checks those.
+	LiveEligible      bool           `json:"live_eligible,omitempty"`
+	LiveBlock         string         `json:"live_block,omitempty"`
 	PolicyDigest      string         `json:"policy_digest"`
 	PreferencesDigest string         `json:"preferences_digest"`
 	Resolve           string         `json:"resolve"` // self, agents:approve.<class>, owner
@@ -58,6 +65,9 @@ type Miss struct {
 	Check  string `json:"check"`
 	Detail string `json:"detail,omitempty"`
 }
+
+// Rule is the rule with this id.
+func (e *Engine) Rule(id string) (Rule, bool) { return e.Policy.Rule(id) }
 
 // RateCounter says how many times a rule resolved for an agent since a time.
 type RateCounter func(ctx context.Context, rule, agent string, since time.Time) (int, error)
@@ -104,6 +114,18 @@ func (e *Engine) Evaluate(ctx context.Context, in Input) Evaluation {
 			continue
 		}
 		ev.Rule, ev.RuleVersion, ev.Resolve, ev.Checks, ev.Backups, ev.Evidence = r.ID, r.Version, r.Resolve, checks, backups, strength
+		ev.RuleDigest, ev.MaxTier, ev.Mode = r.Digest(), r.MaxTier, r.Mode
+		switch {
+		case r.Mode != ModeLive:
+		case r.Resolve != ResolveSelf:
+			ev.LiveBlock = "only self rules decide live"
+		case !e.Preferences.Live:
+			ev.LiveBlock = "live decisions are off in the owner's preferences"
+		case slices.Contains(e.Preferences.Kill, r.ID):
+			ev.LiveBlock = "the owner's preferences kill this rule"
+		default:
+			ev.LiveEligible = true
+		}
 		ev.Constraints = r.Constraints
 		ev.Reason = fmt.Sprintf("rule %s: %s", r.ID, r.Description)
 		return ev
@@ -351,13 +373,32 @@ func (e *Engine) checkBackups(rc *approvalapi.RequestContext, maxAge time.Durati
 	}
 	var out []BackupCheck
 	strength := "strong"
+	sources := e.Preferences.Sources()
 	for _, t := range targets {
 		found := false
+		// The backup tools' own records first: the strongest verified one counts.
+		var best *BackupCheck
+		for _, src := range sources {
+			for _, rec := range src.Find(t) {
+				c := checkRecord(rec, src.Root(), maxAge, now)
+				c.For = t
+				if c.OK && (best == nil || strengthRank[c.Strength] > strengthRank[best.Strength]) {
+					cc := c
+					best = &cc
+				}
+			}
+		}
+		if best != nil {
+			out = append(out, *best)
+			strength = weaker(strength, best.Strength)
+			continue
+		}
 		for _, ev := range rc.Evidence {
 			if ev.Kind != "backup" || ev.For != t {
 				continue
 			}
 			c := checkBackup(ev.Ref, t, e.Preferences.BackupRoots, maxAge, now)
+			c.For, c.Source = t, "evidence"
 			out = append(out, c)
 			if c.OK {
 				found = true

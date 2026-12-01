@@ -164,6 +164,15 @@ func (s *Service) Submit(ctx context.Context, caller libauth.Principal, req appr
 	if !ok {
 		return out, false, fail(http.StatusForbidden, approvalapi.ErrCodeForbidden, "Not a configured producer")
 	}
+	if req.Kind == approvalapi.KindPolicyGraduation {
+		return out, false, fail(http.StatusForbidden, approvalapi.ErrCodeForbidden, "Only Gatecrasher submits policy graduations, when the owner asks")
+	}
+	return s.submit(ctx, caller.ID, source, req)
+}
+
+// submit records a request for submitter (a producer's principal, or Gatecrasher itself).
+func (s *Service) submit(ctx context.Context, submitter, source string, req approvalapi.SubmitRequest) (approvalapi.SubmitResponse, bool, error) {
+	var out approvalapi.SubmitResponse
 	if !s.configured() {
 		return out, false, errUnavailable
 	}
@@ -184,7 +193,7 @@ func (s *Service) Submit(ctx context.Context, caller libauth.Principal, req appr
 	}
 	created := false
 	err = s.st.WriteTx(ctx, func(ctx context.Context, tx store.Tx) error {
-		prev, qerr := scan(tx.QueryRowContext(ctx, selectRow+`WHERE a.submitter = ? AND a.idempotency_key = ?`, caller.ID, req.IdempotencyKey))
+		prev, qerr := scan(tx.QueryRowContext(ctx, selectRow+`WHERE a.submitter = ? AND a.idempotency_key = ?`, submitter, req.IdempotencyKey))
 		switch {
 		case qerr == nil:
 			if prev.Digest != digest {
@@ -199,10 +208,10 @@ func (s *Service) Submit(ctx context.Context, caller libauth.Principal, req appr
 		id := newID("apr")
 		at := now.Format(ts)
 		if _, err = tx.ExecContext(ctx, `INSERT INTO approvals(approval_id, submitter, idempotency_key, request_digest, source, kind, tier, approver_class, snapshot_json, expires_at, created_at, status, status_at)
- VALUES(?,?,?,?,?,?,?,?,?,?,?,'pending',?)`, id, caller.ID, req.IdempotencyKey, digest, req.Source, req.Kind, string(req.Tier), req.ApproverClass, string(snap), req.ExpiresAt.UTC().Format(ts), at, at); err != nil {
+ VALUES(?,?,?,?,?,?,?,?,?,?,?,'pending',?)`, id, submitter, req.IdempotencyKey, digest, req.Source, req.Kind, string(req.Tier), req.ApproverClass, string(snap), req.ExpiresAt.UTC().Format(ts), at, at); err != nil {
 			return err
 		}
-		if err = event(ctx, tx, id, "submitted", caller.ID, map[string]any{"tier": req.Tier, "source": req.Source, "kind": req.Kind}, now); err != nil {
+		if err = event(ctx, tx, id, "submitted", submitter, map[string]any{"tier": req.Tier, "source": req.Source, "kind": req.Kind}, now); err != nil {
 			return err
 		}
 		out = approvalapi.SubmitResponse{ApprovalID: id, Status: approvalapi.StatusPending}
@@ -284,6 +293,8 @@ func validKind(k approvalapi.PrincipalKind) bool {
 	switch k {
 	case approvalapi.KindAgent, approvalapi.KindSession, approvalapi.KindMachine, approvalapi.KindApp, approvalapi.KindHuman:
 		return true
+	case approvalapi.KindPolicy:
+		return false // a decider only, never a request principal
 	}
 	return false
 }
@@ -528,13 +539,18 @@ func (s *Service) Decide(ctx context.Context, caller libauth.Principal, id strin
 
 // decide moves a pending approval to its outcome and stores the signed decision.
 func (s *Service) decide(ctx context.Context, tx store.Tx, r row, who approvalapi.Actor, principal string, outcome approvalapi.Outcome, narrowed *approvalapi.Narrowed, resp *approvalapi.Response, note string, now time.Time) error {
+	return s.decideWith(ctx, tx, r, who, principal, outcome, narrowed, resp, nil, note, now)
+}
+
+// decideWith is decide with a policy explanation, for a live policy rule's decision.
+func (s *Service) decideWith(ctx context.Context, tx store.Tx, r row, who approvalapi.Actor, principal string, outcome approvalapi.Outcome, narrowed *approvalapi.Narrowed, resp *approvalapi.Response, pol *approvalapi.PolicyDecision, note string, now time.Time) error {
 	jti := newID("dec")
 	claims := approvalapi.DecisionClaims{
 		Iss: approvalapi.Issuer, Aud: r.Source, Jti: jti,
 		Iat: now.Unix(), Exp: now.Add(approvalapi.MaxDecisionLifetime).Unix(),
 		ApprovalID: r.ID, RequestID: r.Key, RequestDigest: r.Digest,
 		Outcome: outcome, Tier: approvalapi.Tier(r.Tier), Decider: who,
-		DecidedAt: now.Truncate(time.Second), Narrowed: narrowed, Response: resp,
+		DecidedAt: now.Truncate(time.Second), Narrowed: narrowed, Response: resp, Policy: pol,
 	}
 	jws, err := approvalapi.SignDecision(s.key, s.kid, claims)
 	if err != nil {

@@ -24,6 +24,7 @@ import (
 // Evaluator is the policy engine as the inbox uses it. The engine reloads its files itself.
 type Evaluator interface {
 	Evaluate(ctx context.Context, in policy.Input) policy.Evaluation
+	Rule(id string) (policy.Rule, bool)
 }
 
 // policyQueue bounds concurrent evaluations (each may call the Registry).
@@ -93,6 +94,20 @@ func (s *Service) evaluate(ctx context.Context, id string) error {
 		if xerr := event(ctx, tx, id, "policy_evaluated", "policy", map[string]any{"rule": ev.Rule, "resolve": ev.Resolve, "mode": ev.Mode, "evidence": ev.Evidence}, now); xerr != nil {
 			return xerr
 		}
+		// A live rule decides here, within its owner graduation; otherwise the record says why not.
+		if ev.Mode == policy.ModeLive {
+			block, lerr := s.decideLive(ctx, tx, id, ev, agent, now)
+			if lerr != nil {
+				return lerr
+			}
+			if block != "" {
+				ev.LiveEligible, ev.LiveBlock = false, block
+				d, _ := json.Marshal(ev)
+				if _, uerr := tx.ExecContext(ctx, `UPDATE policy_evaluations SET detail_json=? WHERE seq=(SELECT MAX(seq) FROM policy_evaluations WHERE approval_id=?)`, string(d), id); uerr != nil {
+					return uerr
+				}
+			}
+		}
 		cur, lerr := s.load(ctx, tx, id)
 		if lerr != nil {
 			return lerr
@@ -153,6 +168,8 @@ func (s *Service) compare(ctx context.Context, tx store.Tx, id string, status ap
 	for _, p := range ps {
 		agreement := "undecided"
 		switch {
+		case kind.String == string(approvalapi.KindPolicy):
+			agreement = "live"
 		case p.resolve == policy.ResolveOwner:
 			agreement = "escalated"
 		case status == approvalapi.StatusApproved:

@@ -153,6 +153,51 @@ evidence[], registry[], mode, misses}`.
 - The signed decision carries the rule id, its version and the policy digest, so the decision
   explains itself and can be replayed.
 
+## Live mode: graduation, ceilings, kill switches
+
+A rule decides for real only when **all** of these hold. Otherwise the evaluation records why not
+(`live_block`) and the request waits for the owner as before:
+
+1. The rule says `mode: live` in `policy.yaml` and resolves `self`.
+2. The owner's preferences have `live: true` (off by default) and do not list the rule under
+   `kill`.
+3. **The owner graduated it.** `POST /api/gate/v1/policy/graduations {"rule", "max_tier",
+   "per_hour", "days"}` (owner only) makes Gatecrasher submit a `policy-graduation` request into
+   the owner's own queue.
+   - It is tier critical, so only the owner decides it. No producer may submit that kind.
+   - Its digest binds the rule's **content digest** (the rule without its mode) and the
+     ceilings.
+   - When the owner approves it, the rule is live for `days` (at most 90; the owner may shorten
+     it when approving).
+4. The graduation is active: approved by the owner as a human, not expired, not revoked
+   (`POST /policy/graduations/{id}/revoke`), and the rule's content is unchanged. A changed rule
+   leaves the graduation `stale`.
+5. The request is within the ceilings: its tier is at or below the graduation's `max_tier` and
+   the rule's, and the rule has made fewer than `per_hour` live decisions for this agent in the
+   last hour.
+6. The request is a grant, never a choice, question, secret or review.
+
+A live decision is signed with decider `{sub: "policy:<rule>@<version>", kind: "policy"}` and a
+`policy` block: rule, version, rule digest, policy digest, the graduation's approval id and the
+reason. Producers accept it only for rules they name: `Expect.Policy`. Without that, `Check`
+refuses it, so a critical request still needs the owner. Gatecrasher never graduates a rule on its
+own. `GET /policy/graduations` lists each graduation and its state: pending, active, expired,
+revoked, denied, stale or closed.
+
+## Backup evidence
+
+For `backup_verified`, Gatecrasher looks up the backups of the database or file being deleted
+itself, in the records the backup tools already keep (`backup_sources` in preferences.yaml).
+Evidence pointers in a request are only a fallback.
+
+| Source | Record | Verified | Strength |
+|---|---|---|---|
+| `nightly` (the nightly backup job) | the day's `SHA256SUMS`; `sources.sh` maps each name to its live path; only copies that passed `PRAGMA quick_check` are kept | re-hash equals the recorded SHA-256, under the backup root, recent | strong |
+| `fleet-install` | `<app>/.fleet-install/state.json` lists the `sqlite_backup` preflight copies (src → dest), integrity-checked at deploy | present, under the releases root, recent; no recorded hash | weak |
+| request `evidence` pointer | a file under `backup_roots`, with an optional `<file>.manifest.json` (sha256, integrity ok) | as described in Preconditions | strong with a manifest, weak without |
+
+The strongest verified record counts. Hashes are cached by path, size and modification time.
+
 ## Audit and data
 
 - `GET /api/gate/v1/policy/evaluations` lists evaluations with their outcome and the actual

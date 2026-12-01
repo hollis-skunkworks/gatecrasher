@@ -187,8 +187,12 @@ func (s StaticFacts) Tool(_ context.Context, id string) (ToolFacts, error) {
 // BackupCheck is the result of checking one backup reference.
 type BackupCheck struct {
 	Ref      string `json:"ref"`
+	For      string `json:"for,omitempty"`
+	Source   string `json:"source,omitempty"` // nightly, fleet-install, or a request's evidence pointer
 	OK       bool   `json:"ok"`
-	Strength string `json:"strength"` // strong (manifest verified), weak (file only), none
+	Strength string `json:"strength"` // strong (hash verified against the tool's record), weak (file only), none
+	At       string `json:"at,omitempty"`
+	SHA256   string `json:"sha256,omitempty"`
 	Detail   string `json:"detail"`
 }
 

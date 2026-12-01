@@ -22,6 +22,9 @@ type Files struct {
 	stamp  [2]time.Time
 }
 
+// Rule is the current rule with this id.
+func (f *Files) Rule(id string) (Rule, bool) { return f.current().Policy.Rule(id) }
+
 // Evaluate evaluates with the current files.
 func (f *Files) Evaluate(ctx context.Context, in Input) Evaluation {
 	return f.current().Evaluate(ctx, in)
