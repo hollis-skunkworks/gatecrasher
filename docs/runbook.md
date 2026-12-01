@@ -218,6 +218,29 @@ identity:
   `vite build` into `cmd/gatecrasher/webui/dist`). A binary built without it serves the API
   only and logs that.
 
+## The policy engine (`gatecrasher.policy`, shadow mode)
+
+See [policy.md](policy.md). Version 1 never decides: it evaluates each request, stores what it
+would do beside the actual decision, and reports agreement per rule.
+
+```yaml
+gatecrasher:
+  policy:
+    enabled: true
+    rules_file: policy.yaml               # relative: next to the database
+    preferences_file: preferences.yaml    # the owner's; missing means nothing is allowed
+    registry_url: http://127.0.0.1:PORT   # tool facts (a Registry read key)
+    registry_token_file: /path/to/registry-read.token
+```
+
+- Start from `internal/policy/seed/`. The files are re-read when they change; a file that does
+  not parse keeps the last good version (logged), and with none every request escalates.
+- Records: `GET /api/gate/v1/policy/evaluations`, `GET /api/gate/v1/policy/report`, and
+  `POST /api/gate/v1/policy/replay {"since": …, "source": "conduit"}` (the trial re-run), all
+  owner only.
+- Graduating a rule (`mode: live`) is the owner's decision, per rule, recorded in Tesseract. In
+  version 1 `live` is accepted in the file but still only shadows.
+
 ## Storage and recovery
 
 Use a private local file SQLite database, WAL and FULL synchronous. One process

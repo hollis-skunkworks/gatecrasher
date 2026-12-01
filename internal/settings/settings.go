@@ -24,6 +24,33 @@ type Settings struct {
 	Approvals         Approvals         `json:"approvals"`
 	Auth              Auth              `json:"auth"`
 	UI                UI                `json:"ui"`
+	Policy            Policy            `json:"policy"`
+}
+
+// Policy is the policy engine (docs/policy.md). Version 1 runs in shadow mode only: it records
+// what it would decide beside the actual decision, and never decides.
+type Policy struct {
+	Enabled bool `json:"enabled"`
+	// RulesFile and PreferencesFile are policy.yaml and the owner's preferences.yaml. Relative
+	// paths resolve next to the database.
+	RulesFile       string `json:"rules_file"`
+	PreferencesFile string `json:"preferences_file"`
+	// RegistryURL and RegistryTokenFile read tool classifications (a Registry read key).
+	RegistryURL       string `json:"registry_url"`
+	RegistryTokenFile string `json:"registry_token_file"`
+}
+
+func (p Policy) validate() error {
+	if !p.Enabled {
+		return nil
+	}
+	if p.RulesFile == "" || p.PreferencesFile == "" {
+		return fmt.Errorf("gatecrasher: policy needs rules_file and preferences_file")
+	}
+	if p.RegistryURL != "" && (!SafeURL(p.RegistryURL) || p.RegistryTokenFile == "") {
+		return fmt.Errorf("gatecrasher: policy.registry_url must be https (or http on loopback) with registry_token_file")
+	}
+	return nil
 }
 
 // UI is the owner's interface: Surface's desk with its approvals module, served on the
@@ -171,6 +198,9 @@ func Parse(raw any) (Settings, error) {
 		return s, err
 	}
 	if err = s.UI.validate(s.Approvals); err != nil {
+		return s, err
+	}
+	if err = s.Policy.validate(); err != nil {
 		return s, err
 	}
 	return s, nil

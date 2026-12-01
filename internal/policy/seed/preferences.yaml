@@ -1,0 +1,13 @@
+# The owner's preferences (docs/policy.md). Edited by the owner. `never` sends a match to the
+# owner whatever the rules say. `allow` opts in to rules by id: a self rule applies only when
+# allowed here. backup_roots are where backup evidence may live.
+never:
+  - {description: "never auto-approve pushes to main or master", tool_ids: ["tool:cli/git/push"], branches: [main, master]}
+  - {description: "never auto-approve spending money", effects: [spend]}
+allow:
+  - {description: "deletes and writes of the agent's own tmp, scratch and worktree files", rule: own-tmp-delete}
+  - {description: "git on the agent's own branches and worktrees", rule: own-git}
+  - {description: "deleting a database or file with a verified recent backup", rule: backup-then-delete}
+  - {description: "reads, builds and tests in the workspace", rule: workspace-read-build-test}
+backup_roots:
+  - /srv/data/backups

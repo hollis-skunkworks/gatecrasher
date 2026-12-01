@@ -37,6 +37,11 @@ var (
 func (s *Service) validateKind(req approvalapi.SubmitRequest, now time.Time) error {
 	bad := func(msg string) error { return fail(http.StatusBadRequest, approvalapi.ErrCodeInvalid, msg) }
 	p := req.Prompt
+	if req.Context != nil {
+		if err := req.Context.Validate(); err != nil {
+			return bad(err.Error())
+		}
+	}
 	if req.Kind != approvalapi.KindReview && len(req.Items) > 0 {
 		return bad("items are only for review")
 	}
@@ -251,7 +256,9 @@ func (s *Service) Card(ctx context.Context, caller libauth.Principal, id string)
 			return approvalapi.Card{}, err
 		}
 	}
-	return buildCard(r, req, d), nil
+	c := buildCard(r, req, d)
+	c.Policy = s.cardPolicy(ctx, id)
+	return c, nil
 }
 
 type decisionRow struct {

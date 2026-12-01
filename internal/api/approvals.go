@@ -26,6 +26,9 @@ type Approvals interface {
 	Feed(context.Context, libauth.Principal, int64) ([]approvalapi.FeedEvent, int64, error)
 	Changed() <-chan struct{}
 	JWKS() approvalapi.JWKS
+	PolicyEvaluations(context.Context, libauth.Principal, approvals.PolicyFilter) ([]approvals.PolicyEvaluation, error)
+	PolicyReport(context.Context, libauth.Principal, string) ([]approvals.RuleReport, error)
+	PolicyReplay(context.Context, libauth.Principal, string, string) (int, error)
 }
 
 const defaultAwait = 30 * time.Second
@@ -42,6 +45,9 @@ func approvalRoutes() []Route {
 		{http.MethodGet, p + "/{id}" + approvalapi.PathCardSuffix, approvalapi.ScopeRead},
 		{http.MethodGet, approvalapi.PathEvents, approvalapi.ScopeRead},
 		{http.MethodGet, approvalapi.PathJWKS, approvalapi.ScopeRead},
+		{http.MethodGet, pathPolicy + "/evaluations", approvalapi.ScopeRead},
+		{http.MethodGet, pathPolicy + "/report", approvalapi.ScopeRead},
+		{http.MethodPost, pathPolicy + "/replay", approvalapi.ScopeDecide},
 	}
 }
 
@@ -56,6 +62,9 @@ func (h *Handler) mountApprovals(m *http.ServeMux) {
 	m.HandleFunc("GET "+p+"/{id}"+approvalapi.PathCardSuffix, h.guarded(approvalapi.ScopeRead, h.card))
 	m.HandleFunc("GET "+approvalapi.PathEvents, h.guarded(approvalapi.ScopeRead, h.events))
 	m.HandleFunc("GET "+approvalapi.PathJWKS, h.guarded(approvalapi.ScopeRead, h.jwks))
+	m.HandleFunc("GET "+pathPolicy+"/evaluations", h.guarded(approvalapi.ScopeRead, h.policyEvaluations))
+	m.HandleFunc("GET "+pathPolicy+"/report", h.guarded(approvalapi.ScopeRead, h.policyReport))
+	m.HandleFunc("POST "+pathPolicy+"/replay", h.guarded(approvalapi.ScopeDecide, h.policyReplay))
 }
 
 type approvalHandler func(http.ResponseWriter, *http.Request, libauth.Principal)

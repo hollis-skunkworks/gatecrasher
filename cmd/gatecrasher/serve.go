@@ -95,6 +95,9 @@ func serve(ctx context.Context, app *module.App, ready func(net.Addr)) error {
 		if aerr != nil {
 			return aerr
 		}
+		if cfg.Policy.Enabled {
+			inbox.WithPolicy(policyFiles(cfg.Policy, dataDir, inbox))
+		}
 		go inbox.Run(ctx, func(err error) { slog.Warn("approvals: sweep failed", "err", err) })
 		go inbox.RunWebhooks(ctx, subs, nil, func(name string, err error) {
 			slog.Warn("approvals: webhook delivery failed", "webhook", name, "err", err)

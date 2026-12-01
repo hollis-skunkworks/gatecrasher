@@ -130,6 +130,9 @@ type SubmitRequest struct {
 	// Items are the items of a review request (review.go): required for kind review and
 	// refused for every other kind.
 	Items []Item `json:"items,omitempty"`
+	// Context is the producer's request context (context.go, docs/policy.md): the run, the
+	// agent, the command segments and what they touch. When present it is in the digest.
+	Context *RequestContext `json:"context,omitempty"`
 }
 
 // SubmitResponse is the 201 (new) or 200 (same key, same digest) answer to a submit.
