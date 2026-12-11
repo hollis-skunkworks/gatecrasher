@@ -19,6 +19,7 @@ import (
 	"github.com/hollis-labs/gatecrasher/internal/api"
 	"github.com/hollis-labs/gatecrasher/internal/approvals"
 	"github.com/hollis-labs/gatecrasher/internal/hostguard"
+	"github.com/hollis-labs/gatecrasher/internal/runslots"
 	"github.com/hollis-labs/gatecrasher/internal/service"
 	"github.com/hollis-labs/gatecrasher/internal/settings"
 	"github.com/hollis-labs/gatecrasher/internal/tachyon"
@@ -103,6 +104,13 @@ func serve(ctx context.Context, app *module.App, ready func(net.Addr)) error {
 			slog.Warn("approvals: webhook delivery failed", "webhook", name, "err", err)
 		})
 		h.WithApprovals(inbox)
+		// Conduit's run slots (the Active runs view): reported by the same producers.
+		slots, rerr := runslots.New(st, cfg.Approvals.Producers, nil)
+		if rerr != nil {
+			return rerr
+		}
+		h.WithRunSlots(slots)
+		runSlotsUI.use(slots)
 	}
 	if cfg.Auth.Trust == settings.TrustWarden {
 		w := cfg.Auth.Warden

@@ -21,7 +21,7 @@ import (
 type Route struct{ Method, Pattern, Scope string }
 
 func Routes() []Route {
-	return append([]Route{{http.MethodPost, "/api/gate/v1/authorize-response", service.CallbackScope}, {http.MethodPost, "/api/gate/v1/recipes/fingerprint", service.RecipeScope}}, approvalRoutes()...)
+	return append(append([]Route{{http.MethodPost, "/api/gate/v1/authorize-response", service.CallbackScope}, {http.MethodPost, "/api/gate/v1/recipes/fingerprint", service.RecipeScope}}, approvalRoutes()...), runSlotRoutes()...)
 }
 func RegisterScopes(t *libauth.ScopeTable) {
 	for _, r := range Routes() {
@@ -40,6 +40,7 @@ type Handler struct {
 	own       libauth.Verifier
 	recipe    RecipeRunner
 	approvals Approvals
+	runslots  RunSlots
 	trusted   libauth.Verifier
 }
 
@@ -68,6 +69,7 @@ func (h *Handler) Mux() *http.ServeMux {
 	m.HandleFunc("POST /api/gate/v1/authorize-response", h.authorize)
 	m.HandleFunc("POST /api/gate/v1/recipes/fingerprint", h.runRecipe)
 	h.mountApprovals(m)
+	h.mountRunSlots(m)
 	return m
 }
 func (h *Handler) authorize(w http.ResponseWriter, r *http.Request) {
