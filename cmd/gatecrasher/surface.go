@@ -20,7 +20,8 @@ import (
 	"github.com/hollis-labs/gatecrasher/internal/settings"
 )
 
-// The owner's interface (gatecrasher.ui): Surface's core, with its approvals module, embedded
+// The owner's interface (gatecrasher.ui): Surface's core, with its approvals module and
+// Gatecrasher's own runslots module (runslots_module.go), embedded
 // in Gatecrasher's own server. Gatecrasher stays a Substrate app with its own identity, Host
 // check and routes; Surface serves the page and its /api routes behind ownerGate.
 //
@@ -30,7 +31,7 @@ import (
 // gatecrasher.ts lists the page's modules; keep it in step with surfaceModules.
 
 // surfaceModules are the Surface modules the interface starts, in order.
-var surfaceModules = []string{"approvals"}
+var surfaceModules = []string{"approvals", "runslots"}
 
 // substratePaths are what Gatecrasher's own handler serves when the interface is on: its
 // routes, health, and the identity module's sign-in routes (the page signs in through them).

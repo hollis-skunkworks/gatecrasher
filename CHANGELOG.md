@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Active runs (CW-20261211-0002): a window in the owner's interface that shows the runs holding
+  Conduit's run slots on every gateway node, by principal (id, state, age, redacted command), with
+  purges for one run, a principal's stale runs or all its pending runs. Gateways report with their
+  existing producer key to `POST /api/gate/v1/runslots/report` and pick up the orders in the answer,
+  so a hook-only machine needs no daemon. Each order records who asked and what the gateway did; the
+  gateway marks each run `purged:gatecrasher:<user>`. Migration 00006 (`runslot_*` tables).
 - Policy live mode (docs/policy.md). A rule decides for real only when all of these hold: it is
   `mode: live`; the owner's preferences turn `live` on and don't `kill` it; the owner approved a
   `policy-graduation` request for exactly its content (owner-only routes `policy/graduations`,

@@ -218,6 +218,29 @@ identity:
   `vite build` into `cmd/gatecrasher/webui/dist`). A binary built without it serves the API
   only and logs that.
 
+### Active runs (Conduit run slots)
+
+The **Active runs** window (module `runslots`, `cmd/gatecrasher/runslots_module.go`) shows
+the runs holding Conduit's run slots on every gateway node, grouped by principal: id, state,
+age and the command as the gateway redacted it. Its buttons purge one run, a principal's
+stale runs (pending or approved, older than 10 minutes) or all of a principal's pending runs.
+
+- Nothing reaches into a gateway. Every Conduit gateway reports to
+  `POST /api/gate/v1/runslots/report` with the producer key it already has
+  (`approvals.producers`), a hook-only machine from its `conduit sync` timer and
+  `conduit serve` every minute; the answer carries the orders for that node. A view is at most
+  about a minute old ("report is old" after 5 minutes without one), and a purge is applied on
+  the next report.
+- A node is bound to the producer key that first reported it. To move a node to another key,
+  delete its rows from `runslot_nodes`, `runslot_runs` and `runslot_purges` (stop the service
+  and back up the database first).
+- Each order keeps who asked (`gatecrasher:user:<id>`, or `gatecrasher:<key>` with the owner
+  key), when, when it was delivered and what the gateway did (`runslot_purges`); the gateway
+  writes `approval: purged:<who>` on each run it cancels. Running runs are never purged
+  (`conduit cancel <run>` on that machine).
+- The window and its routes (`/api/m/runslots/view`, `/api/m/runslots/purge`) are behind the
+  owner gate like the rest of the interface.
+
 ## The policy engine (`gatecrasher.policy`, shadow mode)
 
 See [policy.md](policy.md). Version 1 never decides: it evaluates each request, stores what it

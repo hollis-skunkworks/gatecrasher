@@ -360,6 +360,75 @@ paths:
       responses:
         '200': { description: '{"revoked": id}' }
         '404': { $ref: '#/components/responses/Error' }
+  /api/gate/v1/runslots/report:
+    post:
+      tags: [runslots]
+      operationId: runSlotsReport
+      summary: A Conduit gateway reports the runs holding its run slots and picks up the owner's purge orders (producers only; scope submit)
+      description: |
+        Sent by every Conduit gateway with its producer key: from `conduit sync` on a hook-only
+        machine, every minute from `conduit serve`. The node is bound to the producer that first
+        reported it; another producer gets 403 for it. Each report replaces the node's runs. The
+        answer's orders are marked delivered; their results come back in a later report's
+        `results` (done, or failed when `error` is set). Body limit 1 MiB, at most 1000 runs.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [node, at, runs]
+              additionalProperties: false
+              properties:
+                node: { type: string, pattern: '^[a-z0-9][a-z0-9.-]{0,62}$' }
+                at: { type: string, format: date-time }
+                max_active: { type: integer, minimum: 0 }
+                approval_ttl_seconds: { type: integer, minimum: 0 }
+                runs:
+                  type: array
+                  maxItems: 1000
+                  items:
+                    type: object
+                    required: [id, state]
+                    properties:
+                      id: { type: string, maxLength: 128 }
+                      principal: { type: string }
+                      state: { type: string, enum: [pending, approved, running] }
+                      created_at: { type: string, format: date-time }
+                      command: { type: string, description: Redacted by the gateway; stored shortened to 400 bytes. }
+                results:
+                  type: array
+                  maxItems: 100
+                  items:
+                    type: object
+                    required: [id]
+                    properties:
+                      id: { type: string, description: The order id. }
+                      purged: { type: array, items: { type: string } }
+                      skipped: { type: object, additionalProperties: { type: string } }
+                      error: { type: string }
+      responses:
+        '200':
+          description: The orders waiting for this node (at most 20 per answer).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  purges:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        run_ids: { type: array, items: { type: string } }
+                        stale: { type: boolean }
+                        older_than_seconds: { type: integer }
+                        all_pending: { type: boolean }
+                        principal: { type: string }
+                        by: { type: string, description: 'Who ordered it; the gateway records purged:<by> on each run.' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
 components:
   securitySchemes:
     bearer:
