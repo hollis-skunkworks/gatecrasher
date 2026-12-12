@@ -42,7 +42,7 @@ require (
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.30.0 // indirect
 	github.com/hollis-labs/libs/agent/agentdir v0.6.0 // indirect
-	github.com/hollis-labs/libs/agent/chat v0.2.0 // indirect
+	github.com/hollis-labs/libs/agent/chat v0.4.0 // indirect
 	github.com/hollis-labs/libs/agent/core v0.5.0 // indirect
 	github.com/hollis-labs/libs/agent/desk v0.1.0 // indirect
 	github.com/hollis-labs/libs/agent/steer v0.2.0 // indirect
