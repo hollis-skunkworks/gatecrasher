@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   gate:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, build]
     outputs:
       version: ${{ steps.tag.outputs.version }}
     steps:
@@ -40,7 +40,7 @@ jobs:
       version: ${{ needs.gate.outputs.version }}
   publish:
     needs: [gate, build]
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, build]
     permissions: { contents: write, actions: read }
     env:
       GH_TOKEN: ${{ github.token }}

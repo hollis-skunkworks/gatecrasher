@@ -1,6 +1,6 @@
 module github.com/hollis-labs/gatecrasher
 
-go 1.26.11
+go 1.26.12
 
 require (
 	github.com/hollis-labs/libs/agent/sdk v0.0.0-20261115211534-c76ea978573d
@@ -11,11 +11,11 @@ require (
 	github.com/hollis-labs/libs/mesh/gatecrasher v0.0.0-20261115211738-4cb9c2a6b9b7
 	github.com/hollis-labs/libs/security/auth v0.4.0
 	github.com/hollis-labs/libs/security/policy v0.1.0
-	github.com/hollis-labs/substrate v0.1.1-0.20261130200758-147f32dc0b5f
+	github.com/hollis-labs/substrate v0.1.1-0.20261212004249-df3801dfba6e
 	github.com/hollis-labs/surface v0.28.8
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.0.9
-	golang.org/x/sys v0.49.0
+	golang.org/x/sys v0.50.0
 	gopkg.in/yaml.v3 v3.0.1
 )
 
@@ -42,7 +42,7 @@ require (
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.30.0 // indirect
 	github.com/hollis-labs/libs/agent/agentdir v0.6.0 // indirect
-	github.com/hollis-labs/libs/agent/chat v0.2.0 // indirect
+	github.com/hollis-labs/libs/agent/chat v0.4.0 // indirect
 	github.com/hollis-labs/libs/agent/core v0.5.0 // indirect
 	github.com/hollis-labs/libs/agent/desk v0.1.0 // indirect
 	github.com/hollis-labs/libs/agent/steer v0.2.0 // indirect
@@ -102,11 +102,11 @@ require (
 	go.opentelemetry.io/proto/otlp v1.11.0 // indirect
 	go.uber.org/multierr v1.11.0 // indirect
 	go.yaml.in/yaml/v4 v4.0.0-rc.2 // indirect
-	golang.org/x/crypto v0.58.0 // indirect
-	golang.org/x/net v0.62.0 // indirect
+	golang.org/x/crypto v0.60.0 // indirect
+	golang.org/x/net v0.64.0 // indirect
 	golang.org/x/oauth2 v0.36.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
-	golang.org/x/term v0.47.0 // indirect
+	golang.org/x/term v0.48.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
 	golang.org/x/time v0.15.0 // indirect
 	google.golang.org/genproto/googleapis/api v0.0.0-20261005182115-fad411399dd8 // indirect
