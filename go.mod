@@ -11,7 +11,7 @@ require (
 	github.com/hollis-labs/libs/mesh/gatecrasher v0.0.0-20261115211738-4cb9c2a6b9b7
 	github.com/hollis-labs/libs/security/auth v0.4.0
 	github.com/hollis-labs/libs/security/policy v0.1.0
-	github.com/hollis-labs/substrate v0.1.1-0.20261130200758-147f32dc0b5f
+	github.com/hollis-labs/substrate v0.1.1-0.20261212004249-df3801dfba6e
 	github.com/hollis-labs/surface v0.28.8
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.0.9
