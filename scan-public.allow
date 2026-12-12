@@ -1,3 +1,5 @@
 # scan-public allowlist: RULE-ID PATH-GLOB REASON
 #
 # One line per reviewed finding; allowlisted findings are still printed and counted.
+generic-api-key ui.lock.json content checksum for the key-value-strip component (generated Surface UI lockfile); not a credential
+generic-api-key ui.lock.json@15907a7af54b same lockfile checksum as first added in #7; not a credential
